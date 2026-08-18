@@ -1,0 +1,11 @@
+CompileFlags:
+  # clangd cannot query the MinGW driver for its built-in system include
+  # paths, so add them explicitly (GCC 13.1.0 from C:\Qt\Tools\mingw1310_64).
+  Add:
+    - -isystemC:/Qt/Tools/mingw1310_64/lib/gcc/x86_64-w64-mingw32/13.1.0/include/c++
+    - -isystemC:/Qt/Tools/mingw1310_64/lib/gcc/x86_64-w64-mingw32/13.1.0/include/c++/x86_64-w64-mingw32
+    - -isystemC:/Qt/Tools/mingw1310_64/lib/gcc/x86_64-w64-mingw32/13.1.0/include/c++/backward
+    - -isystemC:/Qt/Tools/mingw1310_64/lib/gcc/x86_64-w64-mingw32/13.1.0/include
+    - -isystemC:/Qt/Tools/mingw1310_64/lib/gcc/x86_64-w64-mingw32/13.1.0/include-fixed
+    - -isystemC:/Qt/Tools/mingw1310_64/x86_64-w64-mingw32/include
+    - --target=x86_64-w64-windows-gnu

@@ -1,0 +1,49 @@
+#pragma once
+
+#include <QObject>
+#include <QVector>
+
+#include "model/RegisterEntry.h"
+#include "modbus/ModbusClient.h"
+
+class QTimer;
+
+// Runs the Modbus polling loop in its own thread. Owns a ModbusClient.
+class PollingWorker : public QObject {
+    Q_OBJECT
+public:
+    explicit PollingWorker(QObject *parent = nullptr);
+    ~PollingWorker() override;
+
+public slots:
+    // Connect and start polling the given registers.
+    void start(const ConnectionParams &params, const QVector<RegisterEntry> &registers);
+    // Stop polling and disconnect.
+    void stop();
+    // Write a value to a (non read-only) register identified by its row.
+    void writeValue(int row, const QString &text);
+
+signals:
+    void connected();
+    void disconnected(const QString &reason);
+    // Serial/TCP link opened or closed (info describes the target).
+    void portStatusChanged(bool open, const QString &info);
+    // Whether the device is actually replying to polls.
+    void deviceStatusChanged(bool responding);
+    void statusMessage(const QString &message);
+    void valueUpdated(int row, const QString &value, bool valid);
+    void writeFinished(int row, bool ok, const QString &error);
+
+private slots:
+    void poll();
+
+private:
+    QString formatValue(const RegisterEntry &e, const QVector<quint16> &regs) const;
+
+    ModbusClient m_client;
+    ConnectionParams m_params;
+    QVector<RegisterEntry> m_registers;
+    QTimer *m_timer = nullptr;
+    bool m_running = false;
+    int m_deviceResponding = -1; // -1 unknown, 0 no, 1 yes
+};
