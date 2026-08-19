@@ -39,4 +39,4 @@ cmake --build build
 
 ---
 
-Build by **Fatec Avtomation Co**
+Build by **Fatec Automation Co**
