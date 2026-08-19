@@ -56,6 +56,7 @@ private slots:
     void onDisconnected(const QString &reason);
     void onPortStatusChanged(bool open, const QString &info);
     void onDeviceStatusChanged(bool responding);
+    void onPollStats(qint64 elapsedMs);
     void onStatusMessage(const QString &message);
     void onValueUpdated(int row, const QString &value, bool valid);
     void onWriteFinished(int row, bool ok, const QString &error);
@@ -100,6 +101,7 @@ private:
 
     QLabel *m_portStatus = nullptr;
     QLineEdit *m_statusLine = nullptr;
+    QLabel *m_pollStatsLabel = nullptr;
     QTimer *m_portRefreshTimer = nullptr;
 
     QString m_currentFile;

@@ -1,5 +1,6 @@
 #include "modbus/PollingWorker.h"
 
+#include <QElapsedTimer>
 #include <QTimer>
 
 #include <cstring>
@@ -63,6 +64,9 @@ void PollingWorker::poll()
     if (!m_running || !m_client.isConnected())
         return;
 
+    QElapsedTimer pollTimer;
+    pollTimer.start();
+
     int okCount = 0;
     int failCount = 0;
 
@@ -99,6 +103,8 @@ void PollingWorker::poll()
         m_deviceResponding = responding;
         emit deviceStatusChanged(responding == 1);
     }
+
+    emit pollStats(pollTimer.elapsed());
 }
 
 namespace {

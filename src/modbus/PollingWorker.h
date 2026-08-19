@@ -33,6 +33,8 @@ signals:
     void statusMessage(const QString &message);
     void valueUpdated(int row, const QString &value, bool valid);
     void writeFinished(int row, bool ok, const QString &error);
+    // Duration of the last completed poll cycle, in milliseconds.
+    void pollStats(qint64 elapsedMs);
 
 private slots:
     void poll();

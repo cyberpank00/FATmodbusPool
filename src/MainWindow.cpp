@@ -123,6 +123,12 @@ MainWindow::MainWindow(QWidget *parent)
     statusLayout->addWidget(m_statusLine, 1);
     outer->addWidget(statusRow);
 
+    // Polling statistics (last cycle execution time).
+    m_pollStatsLabel = new QLabel(central);
+    m_pollStatsLabel->setFont(f);
+    m_pollStatsLabel->setContentsMargins(4, 0, 4, 2);
+    outer->addWidget(m_pollStatsLabel);
+
     buildTable(central);
 
     setCentralWidget(central);
@@ -484,6 +490,7 @@ void MainWindow::setupWorker()
     connect(m_worker, &PollingWorker::disconnected, this, &MainWindow::onDisconnected);
     connect(m_worker, &PollingWorker::portStatusChanged, this, &MainWindow::onPortStatusChanged);
     connect(m_worker, &PollingWorker::deviceStatusChanged, this, &MainWindow::onDeviceStatusChanged);
+    connect(m_worker, &PollingWorker::pollStats, this, &MainWindow::onPollStats);
     connect(m_worker, &PollingWorker::statusMessage, this, &MainWindow::onStatusMessage);
     connect(m_worker, &PollingWorker::valueUpdated, this, &MainWindow::onValueUpdated);
     connect(m_worker, &PollingWorker::writeFinished, this, &MainWindow::onWriteFinished);
@@ -755,10 +762,17 @@ void MainWindow::onConnected()
     setStatus(QStringLiteral("WAITING FOR DEVICE..."), false);
 }
 
+void MainWindow::onPollStats(qint64 elapsedMs)
+{
+    m_pollStatsLabel->setText(
+        QStringLiteral("Last polling execution time: %1 ms").arg(elapsedMs));
+}
+
 void MainWindow::onDisconnected(const QString &reason)
 {
     setConnectedState(false);
     onPortStatusChanged(false, QString());
+    m_pollStatsLabel->clear();
     if (!m_pendingDisconnectReason.isEmpty()) {
         setStatus(m_pendingDisconnectReason, false);
         m_pendingDisconnectReason.clear();
