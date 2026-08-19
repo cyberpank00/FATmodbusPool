@@ -547,16 +547,21 @@ void MainWindow::onConnectClicked()
 void MainWindow::onAddRegister()
 {
     AddRegisterDialog dlg(this);
-    bool added = false;
-    // Keep adding while the user confirms and "add further" stays checked.
-    while (dlg.exec() == QDialog::Accepted) {
-        m_model->addRegister(dlg.entry());
-        added = true;
-        if (!dlg.addFurther())
-            break;
-        dlg.prepareNext();
+    if (dlg.exec() != QDialog::Accepted)
+        return;
+
+    RegisterEntry e = dlg.entry();
+    m_model->addRegister(e);
+
+    // "Add further registers of the same kind": consecutive addresses,
+    // empty aliases.
+    for (int i = 0; i < dlg.furtherCount(); ++i) {
+        e.address += e.registerCount();
+        e.alias.clear();
+        m_model->addRegister(e);
     }
-    if (added && m_connected) {
+
+    if (m_connected) {
         // Restart polling to pick up the new register set.
         emit requestStop();
     }
@@ -703,6 +708,17 @@ void MainWindow::refreshSerialPorts()
 
     const QStringList ports = availableSerialPorts();
 
+    // Detect losing the port we are connected through (e.g. USB adapter
+    // unplugged): the OS removes the COM port, but reads only time out.
+    if (m_connected && m_serialButton->isChecked()) {
+        const QString current = m_serialPort->currentText();
+        if (!current.isEmpty() && !ports.contains(current)) {
+            statusBar()->showMessage(tr("COM port %1 lost — disconnected").arg(current), 5000);
+            m_pendingDisconnectReason = QStringLiteral("PORT %1 LOST").arg(current);
+            emit requestStop();
+        }
+    }
+
     QStringList existing;
     for (int i = 0; i < m_serialPort->count(); ++i)
         existing << m_serialPort->itemText(i);
@@ -726,9 +742,10 @@ void MainWindow::refreshSerialPorts()
 void MainWindow::showAbout()
 {
     QMessageBox::about(this, tr("About FAT Modbus Pool"),
-                       tr("<b>FAT Modbus Pool</b><br>"
+                       tr("<b>FAT Modbus Pool</b> v%1<br>"
                           "Modbus RTU/TCP service polling tool.<br>"
-                          "Build by Fatec Automation Co"));
+                          "Build by Fatec Automation Co")
+                           .arg(QApplication::applicationVersion()));
 }
 
 void MainWindow::onConnected()
@@ -742,7 +759,12 @@ void MainWindow::onDisconnected(const QString &reason)
 {
     setConnectedState(false);
     onPortStatusChanged(false, QString());
-    setStatus(reason.isEmpty() ? QStringLiteral("NOT CONNECTED") : reason, false);
+    if (!m_pendingDisconnectReason.isEmpty()) {
+        setStatus(m_pendingDisconnectReason, false);
+        m_pendingDisconnectReason.clear();
+    } else {
+        setStatus(reason.isEmpty() ? QStringLiteral("NOT CONNECTED") : reason, false);
+    }
 }
 
 void MainWindow::onPortStatusChanged(bool open, const QString &info)

@@ -11,7 +11,10 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("FAT Modbus Pool"));
-    QApplication::setOrganizationName(QStringLiteral("FAT"));
+    QApplication::setOrganizationName(QStringLiteral("LLC FATEC"));
+#ifdef APP_VERSION_STR
+    QApplication::setApplicationVersion(QStringLiteral(APP_VERSION_STR));
+#endif
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/media/icon_fa.ico")));
 
     // No up/down arrows in any numeric input fields (incl. in-table editors).

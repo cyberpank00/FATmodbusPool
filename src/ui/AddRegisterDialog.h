@@ -17,11 +17,9 @@ public:
     void setEntry(const RegisterEntry &e);
     RegisterEntry entry() const;
 
-    // "Add further registers of the same kind" checkbox state.
-    bool addFurther() const;
-
-    // Prepare the dialog for adding the next consecutive register.
-    void prepareNext();
+    // Number of ADDITIONAL consecutive registers to add (0 when the
+    // "add further registers" checkbox is unchecked).
+    int furtherCount() const;
 
     // Hide the "add further" option (e.g. when editing an existing register).
     void setAddFurtherVisible(bool visible);
@@ -33,4 +31,5 @@ private:
     QComboBox *m_function = nullptr;
     QComboBox *m_type = nullptr;
     QCheckBox *m_addFurther = nullptr;
+    QSpinBox *m_furtherCount = nullptr;
 };

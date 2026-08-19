@@ -103,5 +103,6 @@ private:
     QTimer *m_portRefreshTimer = nullptr;
 
     QString m_currentFile;
+    QString m_pendingDisconnectReason;
     bool m_connected = false;
 };

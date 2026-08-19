@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(FATmodbusPool VERSION 1.0.0 LANGUAGES C CXX)
+project(FATmodbusPool VERSION 1.1.3 LANGUAGES C CXX)
+
+# Displayed application version (file properties, About dialog).
+set(APP_VERSION "1.01.03")
+set(APP_VERSION_RC "1,1,3,0") # numeric form for the VERSIONINFO resource
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -78,12 +82,15 @@ set(APP_SOURCES
     src/media/media.qrc)
 
 if(WIN32)
-    list(APPEND APP_SOURCES src/media/app.rc)
+    # Icon + VERSIONINFO (file description, version, copyright).
+    configure_file(src/media/app.rc.in "${CMAKE_BINARY_DIR}/app.rc" @ONLY)
+    list(APPEND APP_SOURCES "${CMAKE_BINARY_DIR}/app.rc")
 endif()
 
 qt_add_executable(FATmodbusPool WIN32 ${APP_SOURCES})
 
 target_include_directories(FATmodbusPool PRIVATE src)
+target_compile_definitions(FATmodbusPool PRIVATE APP_VERSION_STR="${APP_VERSION}")
 
 target_link_libraries(FATmodbusPool PRIVATE
     Qt6::Core

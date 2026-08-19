@@ -37,9 +37,20 @@ AddRegisterDialog::AddRegisterDialog(QWidget *parent)
     m_type->setCurrentText(dataTypeToString(DataType::CoilBit));
 
     m_addFurther = new QCheckBox(
-        tr("Add further registers of the same kind. Addresses will be\n"
-           "consecutive and aliases will be empty."),
+        tr("Добавить ещё несколько регистров того же типа.\n"
+           "Адреса будут идти подряд, поля Alias останутся пустыми."),
         this);
+
+    m_furtherCount = new QSpinBox(this);
+    m_furtherCount->setRange(1, 1000);
+    m_furtherCount->setValue(1);
+    m_furtherCount->setEnabled(false);
+    m_furtherCount->setFixedWidth(60);
+    connect(m_addFurther, &QCheckBox::toggled, m_furtherCount, &QWidget::setEnabled);
+
+    auto *furtherRow = new QHBoxLayout;
+    furtherRow->addWidget(m_addFurther, 1);
+    furtherRow->addWidget(m_furtherCount, 0, Qt::AlignTop);
 
     auto *form = new QFormLayout;
     form->addRow(tr("Address"), m_address);
@@ -47,7 +58,7 @@ AddRegisterDialog::AddRegisterDialog(QWidget *parent)
     form->addRow(QString(), m_readOnly);
     form->addRow(tr("Read function"), m_function);
     form->addRow(tr("Type"), m_type);
-    form->addRow(QString(), m_addFurther);
+    form->addRow(furtherRow);
 
     auto *buttons = new QDialogButtonBox(this);
     QPushButton *ok = buttons->addButton(tr("Ok"), QDialogButtonBox::AcceptRole);
@@ -85,19 +96,13 @@ RegisterEntry AddRegisterDialog::entry() const
     return e;
 }
 
-bool AddRegisterDialog::addFurther() const
+int AddRegisterDialog::furtherCount() const
 {
-    return m_addFurther->isChecked();
-}
-
-void AddRegisterDialog::prepareNext()
-{
-    const RegisterEntry prev = entry();
-    m_address->setValue(prev.address + prev.registerCount());
-    m_alias->clear();
+    return m_addFurther->isChecked() ? m_furtherCount->value() : 0;
 }
 
 void AddRegisterDialog::setAddFurtherVisible(bool visible)
 {
     m_addFurther->setVisible(visible);
+    m_furtherCount->setVisible(visible);
 }
