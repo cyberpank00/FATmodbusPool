@@ -17,6 +17,7 @@ PollingWorker::~PollingWorker()
 
 void PollingWorker::start(const ConnectionParams &params, const QVector<RegisterEntry> &registers)
 {
+    m_abort = false;
     m_params = params;
     m_registers = registers;
 
@@ -49,6 +50,7 @@ void PollingWorker::start(const ConnectionParams &params, const QVector<Register
 
 void PollingWorker::stop()
 {
+    m_abort = false;
     m_running = false;
     m_deviceResponding = -1;
     if (m_timer)
@@ -71,6 +73,11 @@ void PollingWorker::poll()
     int failCount = 0;
 
     for (int row = 0; row < m_registers.size(); ++row) {
+        // React to Disconnect immediately instead of waiting out the
+        // timeouts of all remaining registers.
+        if (m_abort)
+            return;
+
         const RegisterEntry &e = m_registers.at(row);
         QString err;
         bool ok = false;

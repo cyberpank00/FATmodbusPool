@@ -3,6 +3,8 @@
 #include <QObject>
 #include <QVector>
 
+#include <atomic>
+
 #include "model/RegisterEntry.h"
 #include "modbus/ModbusClient.h"
 
@@ -14,6 +16,11 @@ class PollingWorker : public QObject {
 public:
     explicit PollingWorker(QObject *parent = nullptr);
     ~PollingWorker() override;
+
+    // Thread-safe: request the current poll cycle to stop as soon as possible.
+    // Called directly from the GUI thread because the queued stop() slot can't
+    // run while the worker is busy waiting for register timeouts in poll().
+    void abort() { m_abort = true; }
 
 public slots:
     // Connect and start polling the given registers.
@@ -48,4 +55,5 @@ private:
     QTimer *m_timer = nullptr;
     bool m_running = false;
     int m_deviceResponding = -1; // -1 unknown, 0 no, 1 yes
+    std::atomic_bool m_abort{false};
 };

@@ -538,6 +538,9 @@ void MainWindow::applyParams(const ConnectionParams &p)
 void MainWindow::onConnectClicked()
 {
     if (m_connected) {
+        // Interrupt a poll cycle that may be waiting out read timeouts,
+        // otherwise the queued stop() would run only after the whole cycle.
+        m_worker->abort();
         emit requestStop();
         return;
     }
@@ -722,6 +725,7 @@ void MainWindow::refreshSerialPorts()
         if (!current.isEmpty() && !ports.contains(current)) {
             statusBar()->showMessage(tr("COM port %1 lost — disconnected").arg(current), 5000);
             m_pendingDisconnectReason = QStringLiteral("PORT %1 LOST").arg(current);
+            m_worker->abort();
             emit requestStop();
         }
     }
