@@ -30,6 +30,7 @@ public:
 signals:
     void requestStart(const ConnectionParams &params, const QVector<RegisterEntry> &registers);
     void requestStop();
+    void requestUpdateRegisters(const QVector<RegisterEntry> &registers);
     void requestWrite(int row, const QString &text);
 
 protected:
@@ -54,6 +55,7 @@ private slots:
     // From worker (queued):
     void onConnected();
     void onDisconnected(const QString &reason);
+    void onReconnecting(const QString &reason);
     void onPortStatusChanged(bool open, const QString &info);
     void onDeviceStatusChanged(bool responding);
     void onPollStats(qint64 elapsedMs);

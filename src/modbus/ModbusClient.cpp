@@ -5,6 +5,10 @@
 #include <cerrno>
 #include <cstring>
 
+#ifdef _WIN32
+#include <winsock2.h>
+#endif
+
 namespace {
 QString lastError()
 {
@@ -13,6 +17,59 @@ QString lastError()
 }
 
 ModbusClient::ModbusClient() = default;
+
+ModbusClient::ErrorKind ModbusClient::classifyError() const
+{
+    const int err = errno;
+    if (err == ETIMEDOUT)
+        return ErrorKind::Timeout;
+    // Modbus exceptions and frame errors (bad CRC, unexpected data, ...) all
+    // live above MODBUS_ENOBASE: the device is reachable, it just complained.
+    if (err >= MODBUS_ENOBASE)
+        return ErrorKind::Protocol;
+
+#ifdef _WIN32
+    if (m_useTcp) {
+        // Winsock does not set errno; libmodbus only maps recv()==0 to
+        // ECONNRESET, so look at the socket error directly.
+        switch (WSAGetLastError()) {
+        case WSAECONNRESET:
+        case WSAECONNABORTED:
+        case WSAECONNREFUSED:
+        case WSAENOTCONN:
+        case WSAENETRESET:
+        case WSAENETDOWN:
+        case WSAESHUTDOWN:
+        case WSAENOTSOCK:
+            return ErrorKind::Link;
+        default:
+            break;
+        }
+    }
+#endif
+    switch (err) {
+    case ECONNRESET:
+    case ECONNABORTED:
+    case ENOTCONN:
+    case EPIPE:
+    case EBADF:
+        return ErrorKind::Link;
+    default:
+        return ErrorKind::Protocol;
+    }
+}
+
+bool ModbusClient::fail(QString *error)
+{
+    m_lastErrorKind = classifyError();
+    if (error) {
+        // Winsock errors are unknown to modbus_strerror() ("Unknown error").
+        *error = m_lastErrorKind == ErrorKind::Link
+                     ? QStringLiteral("connection closed by device")
+                     : lastError();
+    }
+    return false;
+}
 
 ModbusClient::~ModbusClient()
 {
@@ -45,6 +102,8 @@ bool ModbusClient::connectDevice(const ConnectionParams &params, QString *error)
     }
 
     m_slaveId = params.slaveId;
+    m_useTcp = params.useTcp;
+    m_lastErrorKind = ErrorKind::None;
     modbus_set_slave(m_ctx, params.slaveId);
 
     // Response timeout.
@@ -101,10 +160,9 @@ bool ModbusClient::readRegisters(ModbusFunction fn, int address, int count,
     else
         rc = modbus_read_registers(m_ctx, address, count, out.data());
 
-    if (rc == -1) {
-        if (error) *error = lastError();
-        return false;
-    }
+    if (rc == -1)
+        return fail(error);
+    m_lastErrorKind = ErrorKind::None;
     return true;
 }
 
@@ -126,10 +184,9 @@ bool ModbusClient::readBits(ModbusFunction fn, int address, int count,
     else
         rc = modbus_read_bits(m_ctx, address, count, out.data());
 
-    if (rc == -1) {
-        if (error) *error = lastError();
-        return false;
-    }
+    if (rc == -1)
+        return fail(error);
+    m_lastErrorKind = ErrorKind::None;
     return true;
 }
 
@@ -140,10 +197,9 @@ bool ModbusClient::writeRegister(int address, quint16 value, QString *error)
         return false;
     }
     modbus_flush(m_ctx);
-    if (modbus_write_register(m_ctx, address, value) == -1) {
-        if (error) *error = lastError();
-        return false;
-    }
+    if (modbus_write_register(m_ctx, address, value) == -1)
+        return fail(error);
+    m_lastErrorKind = ErrorKind::None;
     return true;
 }
 
@@ -154,9 +210,8 @@ bool ModbusClient::writeCoil(int address, bool value, QString *error)
         return false;
     }
     modbus_flush(m_ctx);
-    if (modbus_write_bit(m_ctx, address, value ? TRUE : FALSE) == -1) {
-        if (error) *error = lastError();
-        return false;
-    }
+    if (modbus_write_bit(m_ctx, address, value ? TRUE : FALSE) == -1)
+        return fail(error);
+    m_lastErrorKind = ErrorKind::None;
     return true;
 }

@@ -484,10 +484,28 @@ void MainWindow::setupWorker()
 
     connect(this, &MainWindow::requestStart, m_worker, &PollingWorker::start);
     connect(this, &MainWindow::requestStop, m_worker, &PollingWorker::stop);
+    connect(this, &MainWindow::requestUpdateRegisters, m_worker, &PollingWorker::updateRegisters);
     connect(this, &MainWindow::requestWrite, m_worker, &PollingWorker::writeValue);
+
+    // Inline edits (multiplier, offset, decimals, type, function, address...)
+    // take effect on the next poll cycle without reconnecting.
+    connect(m_model, &QAbstractItemModel::dataChanged, this,
+            [this](const QModelIndex &topLeft, const QModelIndex &bottomRight,
+                   const QList<int> &roles) {
+                Q_UNUSED(bottomRight);
+                if (!m_connected)
+                    return;
+                if (topLeft.column() == RegisterTableModel::ColCurrentValue)
+                    return; // runtime value, not a definition change
+                if (!roles.isEmpty() && !roles.contains(Qt::EditRole)
+                    && !roles.contains(Qt::CheckStateRole))
+                    return;
+                emit requestUpdateRegisters(m_model->registers());
+            });
 
     connect(m_worker, &PollingWorker::connected, this, &MainWindow::onConnected);
     connect(m_worker, &PollingWorker::disconnected, this, &MainWindow::onDisconnected);
+    connect(m_worker, &PollingWorker::reconnecting, this, &MainWindow::onReconnecting);
     connect(m_worker, &PollingWorker::portStatusChanged, this, &MainWindow::onPortStatusChanged);
     connect(m_worker, &PollingWorker::deviceStatusChanged, this, &MainWindow::onDeviceStatusChanged);
     connect(m_worker, &PollingWorker::pollStats, this, &MainWindow::onPollStats);
@@ -596,8 +614,7 @@ void MainWindow::onEditRegister(const QModelIndex &index)
                          e.readOnly ? Qt::Checked : Qt::Unchecked, Qt::CheckStateRole);
         m_model->setData(m_model->index(row, RegisterTableModel::ColFunction), functionToString(e.function));
         m_model->setData(m_model->index(row, RegisterTableModel::ColType), dataTypeToString(e.type));
-        if (m_connected)
-            emit requestStop();
+        // Changes are pushed to the worker via the model's dataChanged handler.
     }
 }
 
@@ -764,6 +781,14 @@ void MainWindow::onConnected()
     setConnectedState(true);
     // Port is open; device response is confirmed by the first successful poll.
     setStatus(QStringLiteral("WAITING FOR DEVICE..."), false);
+}
+
+void MainWindow::onReconnecting(const QString &reason)
+{
+    // Session is still active (Disconnect button stays available).
+    m_pollStatsLabel->clear();
+    m_statusLine->setText(QStringLiteral("CONNECTION LOST (%1) — RECONNECTING...").arg(reason));
+    m_statusLine->setStyleSheet(QStringLiteral("color: #c07000;"));
 }
 
 void MainWindow::onPollStats(qint64 elapsedMs)

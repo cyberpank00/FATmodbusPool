@@ -31,9 +31,7 @@ void PollingWorker::start(const ConnectionParams &params, const QVector<Register
     m_deviceResponding = -1;
     emit connected();
 
-    const QString info = params.useTcp
-        ? QStringLiteral("TCP %1:%2").arg(params.host).arg(params.port)
-        : params.serialPort;
+    const QString info = targetInfo();
     emit portStatusChanged(true, info);
     emit statusMessage(QStringLiteral("Port opened: %1").arg(info));
 
@@ -41,11 +39,22 @@ void PollingWorker::start(const ConnectionParams &params, const QVector<Register
         m_timer = new QTimer(this);
         connect(m_timer, &QTimer::timeout, this, &PollingWorker::poll);
     }
+    if (!m_reconnectTimer) {
+        m_reconnectTimer = new QTimer(this);
+        connect(m_reconnectTimer, &QTimer::timeout, this, &PollingWorker::tryReconnect);
+    }
     m_timer->setInterval(qMax(50, params.pollIntervalMs));
     m_timer->start();
 
     // Immediate first poll.
     poll();
+}
+
+QString PollingWorker::targetInfo() const
+{
+    return m_params.useTcp
+        ? QStringLiteral("TCP %1:%2").arg(m_params.host).arg(m_params.port)
+        : m_params.serialPort;
 }
 
 void PollingWorker::stop()
@@ -55,10 +64,57 @@ void PollingWorker::stop()
     m_deviceResponding = -1;
     if (m_timer)
         m_timer->stop();
+    if (m_reconnectTimer)
+        m_reconnectTimer->stop();
     m_client.disconnect();
     emit deviceStatusChanged(false);
     emit portStatusChanged(false, QString());
     emit disconnected(QStringLiteral("NOT CONNECTED"));
+}
+
+void PollingWorker::updateRegisters(const QVector<RegisterEntry> &registers)
+{
+    // Runs between poll cycles (queued slot), so the swap is safe.
+    m_registers = registers;
+}
+
+void PollingWorker::handleLinkLost(const QString &detail)
+{
+    // The session stays active (m_running): close the broken transport and
+    // keep trying to re-establish it until it works or the user disconnects.
+    m_deviceResponding = -1;
+    if (m_timer)
+        m_timer->stop();
+    m_client.disconnect();
+    emit deviceStatusChanged(false);
+    emit portStatusChanged(false, QString());
+    emit statusMessage(QStringLiteral("Connection lost: %1 — reconnecting").arg(detail));
+    emit reconnecting(detail);
+
+    m_reconnectTimer->setInterval(qMax(500, m_params.pollIntervalMs));
+    m_reconnectTimer->start();
+}
+
+void PollingWorker::tryReconnect()
+{
+    if (!m_running || m_abort) {
+        m_reconnectTimer->stop();
+        return;
+    }
+
+    QString err;
+    if (!m_client.connectDevice(m_params, &err)) {
+        emit statusMessage(QStringLiteral("Reconnect failed: %1").arg(err));
+        return; // timer keeps firing
+    }
+
+    m_reconnectTimer->stop();
+    m_deviceResponding = -1;
+    emit connected();
+    emit portStatusChanged(true, targetInfo());
+    emit statusMessage(QStringLiteral("Reconnected: %1").arg(targetInfo()));
+    m_timer->start();
+    poll();
 }
 
 void PollingWorker::poll()
@@ -101,6 +157,15 @@ void PollingWorker::poll()
                 emit statusMessage(QStringLiteral("Read error @%1: %2").arg(e.address).arg(err));
             }
         }
+
+        // A broken TCP transport (e.g. the device accepts only one client and
+        // closed our socket) is not "no response" — the link itself is gone.
+        if (!ok && m_params.useTcp
+            && m_client.lastErrorKind() == ModbusClient::ErrorKind::Link) {
+            handleLinkLost(err);
+            return;
+        }
+
         ok ? ++okCount : ++failCount;
     }
 
