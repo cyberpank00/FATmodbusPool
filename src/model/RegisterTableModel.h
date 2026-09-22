@@ -15,6 +15,7 @@ public:
         ColReadOnly,
         ColFunction,
         ColType,
+        ColFormat,
         ColMultiplier,
         ColOffset,
         ColDecimals,

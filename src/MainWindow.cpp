@@ -411,6 +411,11 @@ void MainWindow::buildTable(QWidget *parent)
                                       new ComboBoxDelegate(functions, m_table));
     m_table->setItemDelegateForColumn(RegisterTableModel::ColType,
                                       new ComboBoxDelegate(types, m_table));
+    QStringList formats;
+    for (Radix r : allRadixes())
+        formats << radixToString(r);
+    m_table->setItemDelegateForColumn(RegisterTableModel::ColFormat,
+                                      new ComboBoxDelegate(formats, m_table));
     // Centered check box for ReadOnly, without editor or cursor highlight.
     m_table->setItemDelegateForColumn(RegisterTableModel::ColReadOnly,
                                       new CheckBoxDelegate(m_table));
@@ -437,6 +442,7 @@ void MainWindow::buildTable(QWidget *parent)
     mins[RegisterTableModel::ColReadOnly] = headerW(RegisterTableModel::ColReadOnly);
     mins[RegisterTableModel::ColFunction] = 200;  // 2x default
     mins[RegisterTableModel::ColType] = 250;      // drop-down readable
+    mins[RegisterTableModel::ColFormat] = qMax(headerW(RegisterTableModel::ColFormat), charsW(5));
     mins[RegisterTableModel::ColMultiplier] = headerW(RegisterTableModel::ColMultiplier);
     mins[RegisterTableModel::ColOffset] = charsW(12);
     mins[RegisterTableModel::ColDecimals] = headerW(RegisterTableModel::ColDecimals);

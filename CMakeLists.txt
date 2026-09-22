@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(FATmodbusPool VERSION 1.1.3 LANGUAGES C CXX)
+project(FATmodbusPool VERSION 1.3.0 LANGUAGES C CXX)
 
 # Displayed application version (file properties, About dialog).
-set(APP_VERSION "1.2.2")
-set(APP_VERSION_RC "1,2,2,0") # numeric form for the VERSIONINFO resource
+set(APP_VERSION "1.3.0")
+set(APP_VERSION_RC "1,3,0,0") # numeric form for the VERSIONINFO resource
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

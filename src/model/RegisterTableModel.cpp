@@ -37,6 +37,36 @@ QString dataTypeToString(DataType type)
     return QString();
 }
 
+QString radixToString(Radix radix)
+{
+    switch (radix) {
+    case Radix::Dec: return QStringLiteral("DEC");
+    case Radix::Hex: return QStringLiteral("HEX");
+    case Radix::Oct: return QStringLiteral("OCT");
+    case Radix::Bin: return QStringLiteral("BIN");
+    }
+    return QString();
+}
+
+const QList<Radix> &allRadixes()
+{
+    static const QList<Radix> radixes = {Radix::Dec, Radix::Hex, Radix::Oct, Radix::Bin};
+    return radixes;
+}
+
+Radix radixFromString(const QString &s, bool *ok)
+{
+    const QString t = s.trimmed();
+    for (Radix r : allRadixes()) {
+        if (radixToString(r).compare(t, Qt::CaseInsensitive) == 0) {
+            if (ok) *ok = true;
+            return r;
+        }
+    }
+    if (ok) *ok = false;
+    return Radix::Dec;
+}
+
 const QList<ModbusFunction> &allFunctions()
 {
     static const QList<ModbusFunction> fns = {
@@ -125,6 +155,7 @@ QVariant RegisterTableModel::data(const QModelIndex &index, int role) const
         case ColReadOnly: return QVariant(); // shown via checkbox
         case ColFunction: return functionToString(e.function);
         case ColType: return dataTypeToString(e.type);
+        case ColFormat: return radixToString(e.radix);
         case ColMultiplier: return e.multiplier;
         case ColOffset: return e.offset;
         case ColDecimals: return e.decimals;
@@ -169,6 +200,7 @@ QVariant RegisterTableModel::headerData(int section, Qt::Orientation orientation
     case ColReadOnly: return QStringLiteral("ReadOnly");
     case ColFunction: return QStringLiteral("Function");
     case ColType: return QStringLiteral("Type");
+    case ColFormat: return QStringLiteral("Format");
     case ColMultiplier: return QStringLiteral("Multiplier");
     case ColOffset: return QStringLiteral("Offset");
     case ColDecimals: return QStringLiteral("Decimal places");
@@ -189,16 +221,14 @@ Qt::ItemFlags RegisterTableModel::flags(const QModelIndex &index) const
         // accent (blue bar) in the check box cell.
         f = Qt::ItemIsEnabled | Qt::ItemIsUserCheckable;
         break;
-    case ColCurrentValue: {
-        // Editable when not read-only and the function is writable by the
-        // protocol: coils (FC05) and holding registers (FC06).
-        const RegisterEntry &e = m_entries.at(index.row());
-        const bool writable = e.function == ModbusFunction::ReadCoils
-                           || e.function == ModbusFunction::ReadHoldingRegisters;
-        if (!e.readOnly && writable)
+    case ColCurrentValue:
+        // Editable when not read-only. The write uses FC05 for bit functions
+        // and FC06 for register functions; many devices accept writes to the
+        // same addresses they expose as input registers, so the function is
+        // not restricted here — the device decides.
+        if (!m_entries.at(index.row()).readOnly)
             f |= Qt::ItemIsEditable;
         break;
-    }
     default:
         f |= Qt::ItemIsEditable;
         break;
@@ -243,6 +273,9 @@ bool RegisterTableModel::setData(const QModelIndex &index, const QVariant &value
         break;
     case ColType:
         e.type = dataTypeFromString(value.toString());
+        break;
+    case ColFormat:
+        e.radix = radixFromString(value.toString());
         break;
     case ColMultiplier: {
         const double v = value.toDouble(&ok);

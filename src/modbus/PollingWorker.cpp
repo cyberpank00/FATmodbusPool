@@ -3,6 +3,7 @@
 #include <QElapsedTimer>
 #include <QTimer>
 
+#include <cmath>
 #include <cstring>
 
 PollingWorker::PollingWorker(QObject *parent)
@@ -253,7 +254,34 @@ QString PollingWorker::formatValue(const RegisterEntry &e, const QVector<quint16
     }
 
     const double scaled = raw * e.multiplier + e.offset;
-    return QString::number(scaled, 'f', qMax(0, e.decimals));
+
+    if (e.radix == Radix::Dec)
+        return QString::number(scaled, 'f', qMax(0, e.decimals));
+
+    // Non-decimal formats show an integer bit pattern of the value's width:
+    // integer types use the scaled value (two's complement for negatives),
+    // float/double types show the raw IEEE-754 bits.
+    const int width = e.bitWidth();
+    const quint64 mask = width >= 64 ? ~0ULL : ((1ULL << width) - 1);
+    quint64 bits;
+    if (e.isFloatType()) {
+        bits = assembleWord(regs, e.registerCount(),
+                            e.type == DataType::F32_CDAB || e.type == DataType::D64_REV);
+    } else {
+        bits = static_cast<quint64>(static_cast<qint64>(std::llround(scaled)));
+    }
+    bits &= mask;
+
+    switch (e.radix) {
+    case Radix::Hex:
+        return QString::number(bits, 16).toUpper().rightJustified(width / 4, QChar('0'));
+    case Radix::Oct:
+        return QString::number(bits, 8);
+    case Radix::Bin:
+        return QString::number(bits, 2).rightJustified(width, QChar('0'));
+    default:
+        return QString::number(bits);
+    }
 }
 
 void PollingWorker::writeValue(int row, const QString &text)
@@ -274,15 +302,42 @@ void PollingWorker::writeValue(int row, const QString &text)
         return;
     }
 
-    // For holding registers: reverse scaling, then write raw 16-bit value.
+    quint16 raw = 0;
     bool numOk = false;
-    const double scaled = text.toDouble(&numOk);
+    QString t = text.trimmed();
+
+    if (e.radix == Radix::Dec) {
+        // Decimal input is a scaled value: reverse the scaling first.
+        t.replace(QChar(','), QChar('.')); // tolerate locale decimal comma
+        const double scaled = t.toDouble(&numOk);
+        if (numOk) {
+            const double rawd = e.multiplier != 0.0 ? (scaled - e.offset) / e.multiplier : 0.0;
+            raw = static_cast<quint16>(qRound(rawd));
+        }
+    } else {
+        // HEX/OCT/BIN input is the raw register bit pattern (optional prefix).
+        int base = 10;
+        switch (e.radix) {
+        case Radix::Hex: base = 16; break;
+        case Radix::Oct: base = 8; break;
+        case Radix::Bin: base = 2; break;
+        default: break;
+        }
+        if (base == 16 && t.startsWith(QStringLiteral("0x"), Qt::CaseInsensitive))
+            t.remove(0, 2);
+        else if (base == 2 && t.startsWith(QStringLiteral("0b"), Qt::CaseInsensitive))
+            t.remove(0, 2);
+        const qulonglong v = t.toULongLong(&numOk, base);
+        if (numOk && v > 0xFFFF)
+            numOk = false; // single-register write only
+        raw = static_cast<quint16>(v);
+    }
+
     if (!numOk) {
-        emit writeFinished(row, false, QStringLiteral("Not a number"));
+        emit writeFinished(row, false,
+                           QStringLiteral("Invalid %1 value").arg(radixToString(e.radix)));
         return;
     }
-    const double rawd = e.multiplier != 0.0 ? (scaled - e.offset) / e.multiplier : 0.0;
-    const quint16 raw = static_cast<quint16>(qRound(rawd));
     const bool ok = m_client.writeRegister(e.address, raw, &err);
     emit writeFinished(row, ok, err);
 }

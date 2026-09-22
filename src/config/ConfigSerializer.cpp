@@ -44,6 +44,7 @@ bool save(const QString &path, const ConnectionParams &params,
         xml.writeAttribute(QStringLiteral("readOnly"), e.readOnly ? QStringLiteral("true") : QStringLiteral("false"));
         xml.writeAttribute(QStringLiteral("function"), QString::number(static_cast<int>(e.function)));
         xml.writeAttribute(QStringLiteral("type"), dataTypeToString(e.type));
+        xml.writeAttribute(QStringLiteral("format"), radixToString(e.radix));
         xml.writeAttribute(QStringLiteral("multiplier"), QString::number(e.multiplier, 'g', 12));
         xml.writeAttribute(QStringLiteral("offset"), QString::number(e.offset, 'g', 12));
         xml.writeAttribute(QStringLiteral("decimals"), QString::number(e.decimals));
@@ -110,6 +111,7 @@ bool load(const QString &path, ConnectionParams &params,
             const int fn = a.value(QStringLiteral("function")).toInt(&fnOk);
             e.function = fnOk ? static_cast<ModbusFunction>(fn) : ModbusFunction::ReadHoldingRegisters;
             e.type = dataTypeFromString(a.value(QStringLiteral("type")).toString());
+            e.radix = radixFromString(a.value(QStringLiteral("format")).toString()); // Dec if absent
             e.multiplier = a.value(QStringLiteral("multiplier")).toDouble();
             e.offset = a.value(QStringLiteral("offset")).toDouble();
             e.decimals = a.value(QStringLiteral("decimals")).toInt();

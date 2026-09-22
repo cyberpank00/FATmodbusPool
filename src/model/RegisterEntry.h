@@ -31,12 +31,21 @@ enum class DataType {
     D64_REV,        // 64 bit double - word reverse (GH EF CD AB)
 };
 
+// Number base used to display (and enter) the value.
+enum class Radix {
+    Dec,
+    Hex,
+    Oct,
+    Bin,
+};
+
 struct RegisterEntry {
     int address = 0;
     QString alias;
     bool readOnly = true;
     ModbusFunction function = ModbusFunction::ReadCoils;
     DataType type = DataType::U16;
+    Radix radix = Radix::Dec;
     double multiplier = 1.0;
     double offset = 0.0;
     int decimals = 0;
@@ -70,15 +79,26 @@ struct RegisterEntry {
         return function == ModbusFunction::ReadCoils
             || function == ModbusFunction::ReadDiscreteInputs;
     }
+
+    // Width of the value in bits (16 * registerCount, or 1 for a coil).
+    int bitWidth() const { return type == DataType::CoilBit ? 1 : 16 * registerCount(); }
+
+    bool isFloatType() const {
+        return type == DataType::F32_ABCD || type == DataType::F32_CDAB
+            || type == DataType::D64_ABCDEFGH || type == DataType::D64_REV;
+    }
 };
 
 QString functionToString(ModbusFunction fn);
 QString dataTypeToString(DataType type);
+QString radixToString(Radix radix);
 ModbusFunction functionFromString(const QString &s, bool *ok = nullptr);
 DataType dataTypeFromString(const QString &s, bool *ok = nullptr);
+Radix radixFromString(const QString &s, bool *ok = nullptr);
 
-// Ordered list of all data types (for populating combo boxes).
+// Ordered lists (for populating combo boxes).
 const QList<DataType> &allDataTypes();
 const QList<ModbusFunction> &allFunctions();
+const QList<Radix> &allRadixes();
 
 Q_DECLARE_METATYPE(RegisterEntry)
